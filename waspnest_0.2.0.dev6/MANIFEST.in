@@ -1,0 +1,8 @@
+include DEVELOPMENT.md
+include RELEASING.md
+include tools/smoke_install.py
+recursive-include waspnest/tests test_*.py
+recursive-include docs *.md *.py
+prune build
+prune dist
+global-exclude *.py[cod] __pycache__ .env .env.*

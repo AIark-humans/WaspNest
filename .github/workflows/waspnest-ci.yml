@@ -1,0 +1,61 @@
+name: WaspNest release checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14']
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: waspnest_0.2.0.dev6
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install test dependencies
+        run: python -m pip install ".[dev]"
+      - name: Run test suite
+        run: python -m pytest waspnest/tests -q
+
+  distributions:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: waspnest_0.2.0.dev6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Build and validate distributions
+        run: |
+          python -m pip install build twine
+          python -m build --outdir dist/pypi
+          python -m twine check --strict dist/pypi/*
+      - name: Test wheel without optional dependencies
+        run: |
+          python -m venv .venv-wheel
+          .venv-wheel/bin/python -m pip install --no-deps dist/pypi/*.whl
+          .venv-wheel/bin/python -I tools/smoke_install.py
+          .venv-wheel/bin/python -m pip check
+          .venv-wheel/bin/waspnest-viewer --help
+      - name: Test sdist without optional dependencies
+        run: |
+          python -m venv .venv-sdist
+          .venv-sdist/bin/python -m pip install dist/pypi/*.tar.gz
+          .venv-sdist/bin/python -I tools/smoke_install.py
+          .venv-sdist/bin/python -m pip check
