@@ -1,83 +1,86 @@
-name: 0.2.0release
-
+# Version 0.3.0 release branch. The filename retains the existing trusted
+# publisher configuration from the first release; this workflow is guarded
+# to this specific release branch and exact two frozen distributions.
+name: WaspNest 0.3.0 release
 on:
   workflow_dispatch:
     inputs:
       publish_to_pypi:
-        description: 'Upload the verified 0.2.0 release to production PyPI'
+        description: "Publish the verified 0.3.0 distributions to PyPI"
         required: true
         type: boolean
         default: false
-
 permissions:
   contents: read
-
 concurrency:
-  group: waspnest-0.2.0-publish
+  group: waspnest-0.3.0-publish
   cancel-in-progress: false
-
 jobs:
   verify:
-    name: Verify frozen 0.2.0 distributions
-    if: github.ref == 'refs/heads/0.2.0release'
+    if: github.ref == 'refs/heads/0.3.0release'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.14"]
     env:
       MPLBACKEND: Agg
+      PYTHONDONTWRITEBYTECODE: "1"
+      OPENBLAS_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
-      - name: Check release hashes and validate package metadata
+          python-version: ${{ matrix.python-version }}
+      - name: Verify frozen release hashes
         run: |
-          cd release-artifacts/0.2.0
+          cd release-artifacts/0.3.0
           sha256sum --check SHA256SUMS
-          python -m pip install twine
-          python -m twine check --strict waspnest-0.2.0-py3-none-any.whl waspnest-0.2.0.tar.gz
-      - name: Validate source and archive consistency
+      - name: Verify contents and metadata
         run: |
-          python .github/check_release_contents.py
-      - name: Install and test release wheel
+          python .github/check_release_030.py
+          python -m pip install twine
+          python -m twine check --strict release-artifacts/0.3.0/waspnest-0.3.0-py3-none-any.whl release-artifacts/0.3.0/waspnest-0.3.0.tar.gz
+      - name: Verify installed wheel
         run: |
           python -m venv "$RUNNER_TEMP/waspnest-wheel"
           py="$RUNNER_TEMP/waspnest-wheel/bin/python"
-          "$py" -m pip install --no-deps release-artifacts/0.2.0/waspnest-0.2.0-py3-none-any.whl
-          "$py" -I waspnest_0.2.0.dev6/tools/smoke_install.py
+          "$py" -m pip install --no-deps release-artifacts/0.3.0/waspnest-0.3.0-py3-none-any.whl
+          "$py" -I waspnest_0.3.0/tools/smoke_install.py
           "$py" -m pip check
-          "$py" -m pip install 'release-artifacts/0.2.0/waspnest-0.2.0-py3-none-any.whl[dev]'
-          "$py" -I -m pytest -q waspnest_0.2.0.dev6/waspnest/tests
+          "$py" -m pip install 'release-artifacts/0.3.0/waspnest-0.3.0-py3-none-any.whl[dev,parallel]'
+          "$py" -I -m pytest --import-mode=importlib -q waspnest_0.3.0/waspnest/tests
+          "$RUNNER_TEMP/waspnest-wheel/bin/waspnest-viewer" --help
           "$py" -m pip check
-      - name: Install and test source distribution
+      - name: Verify installed source distribution
         run: |
           python -m venv "$RUNNER_TEMP/waspnest-sdist"
           py="$RUNNER_TEMP/waspnest-sdist/bin/python"
-          "$py" -m pip install --no-deps release-artifacts/0.2.0/waspnest-0.2.0.tar.gz
-          "$py" -I waspnest_0.2.0.dev6/tools/smoke_install.py
+          "$py" -m pip install --no-deps release-artifacts/0.3.0/waspnest-0.3.0.tar.gz
+          "$py" -I waspnest_0.3.0/tools/smoke_install.py
           "$py" -m pip check
-      - name: Stage the verified release files
-        uses: actions/upload-artifact@v4
-        with:
-          name: waspnest-0.2.0-release
-          path: |
-            release-artifacts/0.2.0/waspnest-0.2.0-py3-none-any.whl
-            release-artifacts/0.2.0/waspnest-0.2.0.tar.gz
-          if-no-files-found: error
-
   publish:
-    name: Publish 0.2.0 to PyPI
     needs: verify
-    if: inputs.publish_to_pypi == true && github.ref == 'refs/heads/0.2.0release'
+    if: inputs.publish_to_pypi == true && github.ref == 'refs/heads/0.3.0release'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
+      contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: waspnest-0.2.0-release
-          path: dist
-      - name: Publish verified archives using Trusted Publishing
-        uses: pypa/gh-action-pypi-publish@release/v1
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Recheck exact tested distributions
+        run: |
+          cd release-artifacts/0.3.0
+          sha256sum --check SHA256SUMS
+          mkdir -p "$RUNNER_TEMP/dist"
+          cp waspnest-0.3.0-py3-none-any.whl waspnest-0.3.0.tar.gz "$RUNNER_TEMP/dist/"
+      - uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: dist/
+          packages-dir: ${{ runner.temp }}/dist/

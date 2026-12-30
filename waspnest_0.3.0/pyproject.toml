@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "waspnest"
+dynamic = ["version"]
+description = "2D and 3D multi-agent sensing simulations and reproducible experiments"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{name = "Ishaan Kumar"}]
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+keywords = ["robotics", "swarm robotics", "multi-agent systems", "distributed sensing", "simulation"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
+
+[project.urls]
+Homepage = "https://waspnest.vercel.app/"
+Documentation = "https://waspnest.vercel.app/"
+
+[project.optional-dependencies]
+mesh = ["numpy", "scipy"]
+viewer = ["matplotlib", "numpy"]
+parallel = ["cloudpickle>=2.2"]
+dev = ["pytest", "numpy", "scipy", "matplotlib"]
+benchmarks = ["numpy", "scipy", "matplotlib", "numba"]
+
+[project.scripts]
+waspnest-viewer = "waspnest.viewer:main"
+
+[tool.setuptools]
+packages = ["waspnest"]
+include-package-data = false
+
+[tool.setuptools.dynamic]
+version = {attr = "waspnest._version.VERSION"}
+
+[tool.setuptools.package-data]
+waspnest = ["CHANGES.md"]
